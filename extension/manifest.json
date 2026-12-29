@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "115 登录同步",
+  "version": "1.0.0",
+  "description": "两台电脑共用一次 115 网页登录，不再互踢。",
+  "minimum_chrome_version": "110",
+  "permissions": ["cookies"],
+  "host_permissions": ["*://*.115.com/*"],
+  "action": { "default_popup": "popup.html", "default_title": "115 登录同步" }
+}

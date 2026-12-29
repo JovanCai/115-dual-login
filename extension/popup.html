@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>115 登录同步</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { width: 320px; margin: 14px; font: 14px/1.5 system-ui, sans-serif; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  label { display: block; margin-top: 12px; font-weight: 600; }
+  input, textarea { box-sizing: border-box; width: 100%; margin-top: 4px; padding: 7px; font: inherit; }
+  textarea { height: 84px; resize: vertical; font: 12px/1.4 ui-monospace, monospace; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  button { flex: 1; padding: 8px; font: inherit; cursor: pointer; }
+  #status { margin: 12px 0 0; min-height: 21px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+  <h1>115 登录同步</h1>
+  <div id="login">正在检查…</div>
+  <label for="pass">同步密码（两台电脑填一样的，至少 10 位）</label>
+  <input id="pass" type="password" autocomplete="off">
+  <label for="code">同步码</label>
+  <textarea id="code" spellcheck="false" placeholder="导出后出现在这里；导入时粘贴到这里"></textarea>
+  <div class="row">
+    <button id="export">导出并复制</button>
+    <button id="import">导入到本机</button>
+  </div>
+  <p id="status" role="status"></p>
+  <script src="popup.js"></script>
+</body>
+</html>
