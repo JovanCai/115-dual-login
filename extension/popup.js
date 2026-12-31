@@ -3,6 +3,8 @@
 const PREFIX = '115S1.';
 const ITERATIONS = 600000;
 const REQUIRED = ['UID', 'CID', 'SEID'];
+const LOGIN = [...REQUIRED, 'KID'];
+const KEEP_SECONDS = 30 * 86400;
 // 这些是防火墙和统计用的，跟着设备走，不用带过去
 const DEVICE_ONLY = /^(acw_|ssxmod_|cdn_sec_tc|aliyungf_tc|hm_|hmaccount)/i;
 
@@ -72,10 +74,12 @@ function checkImported(cookies) {
   }
 }
 
-async function writeLogin(cookies) {
-  for (const c of await readLogin()) {
-    await chrome.cookies.remove({ url: cookieUrl(c), name: c.name });
-  }
+// 会话 cookie 一退出 Chrome 就没了，给登录用的那几个补上 30 天期限。
+const keep = (c) => (LOGIN.includes(c.name) && !c.expirationDate
+  ? { ...c, expirationDate: Math.floor(Date.now() / 1000) + KEEP_SECONDS }
+  : c);
+
+async function saveCookies(cookies) {
   const failed = [];
   for (const c of cookies) {
     const item = {
@@ -87,9 +91,23 @@ async function writeLogin(cookies) {
     const saved = await chrome.cookies.set(item).catch(() => null);
     if (!saved) failed.push(c.name);
   }
-  if (failed.some((name) => REQUIRED.includes(name))) {
+  if (failed.some((name) => LOGIN.includes(name))) {
     throw new Error(`浏览器没能写入登录信息：${failed.join('、')}`);
   }
+}
+
+async function writeLogin(cookies) {
+  for (const c of await readLogin()) {
+    await chrome.cookies.remove({ url: cookieUrl(c), name: c.name });
+  }
+  await saveCookies(cookies.map(keep));
+}
+
+async function showLog() {
+  const { log = [] } = await chrome.storage.local.get('log');
+  $('log').textContent = log.slice().reverse().map((e) =>
+    `${new Date(e.time).toLocaleString('zh-CN')}  ${e.names.join('/')} ${e.reason}`,
+  ).join('\n') || '还没有记录';
 }
 
 async function showLogin() {
@@ -107,8 +125,10 @@ function passphrase() {
 
 async function exportLogin() {
   const pass = passphrase();
-  const cookies = await readLogin();
+  const cookies = (await readLogin()).map(keep);
   if (missing(cookies).length) throw new Error('请先在本机登录 115.com 再导出。');
+  // 本机也要留住，否则这边重启后重新登录，会把另一台踢掉。
+  await saveCookies(cookies.filter((c) => LOGIN.includes(c.name)));
   $('code').value = await encrypt(cookies, pass);
   $('code').select();
   const copied = await navigator.clipboard.writeText($('code').value)
@@ -141,3 +161,5 @@ function bind(id, action) {
 bind('export', exportLogin);
 bind('import', importLogin);
 showLogin();
+showLog();
+chrome.storage.onChanged.addListener(showLog);

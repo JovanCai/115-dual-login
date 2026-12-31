@@ -7,8 +7,8 @@ EXT = str(pathlib.Path(__file__).resolve().parent.parent / "extension")
 
 
 class Browser:
-    def __init__(self):
-        self.dir = tempfile.mkdtemp(prefix="115-test-")
+    def __init__(self, dir=None):
+        self.dir = dir or tempfile.mkdtemp(prefix="115-test-")
         r_in, self.w = os.pipe()
         self.r, w_out = os.pipe()
         # Chrome 固定从 3 读、往 4 写
@@ -71,6 +71,21 @@ class Browser:
         rows = self.js("chrome.cookies.getAll({domain: '115.com'})")
         return {c.pop("name"): {k: v for k, v in c.items() if k != "storeId"} for c in rows}
 
+    def restart(self):
+        time.sleep(1)
+        self.session = None
+        self.call("Browser.close")
+        self.proc.wait(timeout=20)
+        os.close(self.r); os.close(self.w)
+        self.__init__(self.dir)
+
+    def wait_log(self, text):
+        for _ in range(50):
+            if text in self.js("$('log').textContent"):
+                return True
+            time.sleep(0.1)
+        return False
+
     def close(self):
         self.proc.terminate()
         self.proc.wait()
@@ -80,6 +95,7 @@ class Browser:
 def seed(b, name, value, **extra):
     c = {"url": "https://115.com/", "domain": ".115.com", "path": "/", "name": name, "value": value,
          "httpOnly": True, "expirationDate": int(time.time()) + 86400, **extra}
+    c = {k: v for k, v in c.items() if v is not None}
     assert b.js(f"chrome.cookies.set({json.dumps(c)}).then(Boolean)"), name
 
 
@@ -113,6 +129,23 @@ try:
     check("两边登录信息一致（含 HttpOnly、有效期）",
           all(ca[n] == cb[n] for n in ("UID", "CID", "SEID", "KID")))
     check("设备专属 cookie 不同步", cb["acw_tc"]["value"] == "device-b")
+
+    for n in ("UID", "CID", "SEID", "KID"):
+        seed(a, n, f"session-{n}", expirationDate=None)
+    check("会话 cookie 前提成立", a.cookies()["UID"]["session"])
+    a.click("export", pw)
+    b.click("import", pw, a.js("$('code').value"))
+    seed(b, "probe", "x", expirationDate=None)
+    a.restart(); b.restart()
+    check("对照：普通会话 cookie 重启后消失", "probe" not in b.cookies())
+    check("两边重启 Chrome 后登录都还在",
+          all(x.cookies()[n]["value"] == f"session-{n}" for x in (a, b) for n in ("UID", "CID", "SEID", "KID")))
+    seed(b, "SEID", "rotated-secret")
+    check("记录：换了新值", b.wait_log("SEID 换成了新的值"))
+    b.js("chrome.cookies.set({url: 'https://115.com/', domain: '.115.com', path: '/', name: 'UID', value: '', expirationDate: 1})")
+    check("记录：被网页清掉", b.wait_log("UID 被 115 网页清掉了"))
+    stored = b.js("chrome.storage.local.get().then(JSON.stringify)")
+    check("记录里没有 cookie 内容", "rotated-secret" not in stored and "session-" not in stored)
     print("全部通过")
 finally:
     for x in browsers:

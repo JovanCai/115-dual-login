@@ -12,6 +12,7 @@
   textarea { height: 84px; resize: vertical; font: 12px/1.4 ui-monospace, monospace; }
   .row { display: flex; gap: 8px; margin-top: 12px; }
   button { flex: 1; padding: 8px; font: inherit; cursor: pointer; }
+  #log { margin-top: 6px; font-size: 12px; white-space: pre-wrap; }
   #status { margin: 12px 0 0; min-height: 21px; white-space: pre-wrap; }
 </style>
 </head>
@@ -27,6 +28,10 @@
     <button id="import">导入到本机</button>
   </div>
   <p id="status" role="status"></p>
+  <details>
+    <summary>掉线记录</summary>
+    <div id="log"></div>
+  </details>
   <script src="popup.js"></script>
 </body>
 </html>
